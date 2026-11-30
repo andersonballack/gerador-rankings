@@ -382,7 +382,11 @@ $('bPaste').onclick=()=>setRows(fromText($('paste').value));
 $('fData').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  try{if(/\.xlsx?$/i.test(f.name)&&window.XLSX){const wb=XLSX.read(await f.arrayBuffer());setRows(melhorAba(wb))}else setRows(fromText(await f.text()))}
  catch(x){$('st').textContent='Não consegui ler o arquivo.'}e.target.value=''};
-$('fImg').onchange=e=>{[...e.target.files].forEach(f=>{const i=new Image();i.onload=()=>{imgs[key(f.name)]=i;CC.clear();chk();prev()};i.src=URL.createObjectURL(f)});e.target.value=''};
+$('fImg').onchange=e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;
+ let pend=fs.length,ok=0;const falhou=[];
+ const fin=()=>{if(--pend>0)return;CC.clear();chk();prev();
+  $('st').textContent=ok+' imagem(ns) carregada(s).'+(falhou.length?' Não consegui abrir: '+falhou.join(', ')+'. Use JPG, PNG, WEBP ou SVG. Fotos muito grandes ou em HEIC/AVIF podem não abrir: converta ou reduza e envie de novo.':'')};
+ fs.forEach(f=>{const i=new Image();i.onload=()=>{imgs[key(f.name)]=i;ok++;fin()};i.onerror=()=>{falhou.push(f.name);fin()};i.src=URL.createObjectURL(f)})};
 $('bTpl').onclick=()=>salvar('modelo-rankings.csv','Posição;Nome;Rótulo;Valor;Foto;Foto 2;Legenda;Cor\n10th;Salvador;Population;2,593,321;salvador;brazil;Brazil;\n9th;Fortaleza;Population;2,609,729;fortaleza;brazil;Brazil;\n8th;Maracaibo;Population;2,637,705;maracaibo;venezuela;Venezuela;\n');
 
 /* tabela */
