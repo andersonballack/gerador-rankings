@@ -231,7 +231,7 @@ const CC=new Map();const H=[],RD=[];let lastT=0;
 const save=()=>{CC.clear();const s=JSON.stringify(S);try{localStorage.setItem('vf2',s)}catch(e){}if(H.length&&H[H.length-1]===s)return;const t=Date.now();if(H.length>1&&t-lastT<700)H[H.length-1]=s;else H.push(s);lastT=t;RD.length=0;if(H.length>200)H.shift();btnH()};
 H.push(JSON.stringify(S));
 function btnH(){const u=$('bUndo'),r=$('bRedo');if(u)u.disabled=H.length<2;if(r)r.disabled=!RD.length}
-const key=s=>String(s||'').toLowerCase().trim().replace(/\.(jpe?g|png|webp|gif|bmp|svg|avif)$/,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const key=s=>String(s||'').toLowerCase().trim().replace(/\.(jpe?g|jpe|jfif|png|webp|gif|bmp|svg|avif|heic|heif|tiff?)$/,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const D=()=>S.rowsData;
 
 function fmtNum(v){v=String(v==null?'':v);if(S.nf==='raw')return v;let d=null;if(/^\d{4,}$/.test(v))d=v;else if(/^\d{1,3}([.,]\d{3})+$/.test(v))d=v.replace(/[.,]/g,'');if(d===null)return v;return Number(d).toLocaleString(S.nf==='en'?'en-US':'pt-BR')}
@@ -250,7 +250,7 @@ function imgPor(s){if(!s)return null;const k=key(s);if(imgs[k])return imgs[k];co
 let CS=1;
 function tx(c,t,x,y){if(S.tC>0){c.save();c.lineWidth=S.tC*CS*2;c.strokeStyle=S.tCc||'#000000';c.lineJoin='round';c.strokeText(t,x,y);c.restore()}c.fillText(t,x,y)}
 function flagBorda(c,im,x,y,w,h,z){if(!(S.fC>0))return;z=z||1;const r=Math.min(w/im.width,h/im.height)*z,dw=im.width*r,dh=im.height*r,dx=x+(w-dw)/2,dy=y+(h-dh)/2;c.save();c.lineWidth=S.fC*CS;c.strokeStyle=S.fCc||'#ffffff';c.lineJoin='round';c.strokeRect(dx,dy,dw,dh);c.restore()}
-function fotoPor(s){if(!s)return null;return imgs[key(s)]||null}
+function fotoPor(s){if(!s)return null;const k=key(s);if(imgs[k])return imgs[k];for(const kk in imgs){if(kk.startsWith(k+'-'))return imgs[kk]}return null}
 function bandeiraPor(s){if(!s)return null;const k=key(s);if(flg[k])return flg[k];const cs=codesOf(s);
  for(const kk in flg){if(kk.endsWith('-'+k))return flg[kk];const tk=kk.split('-');if(cs.some(c=>tk.includes(c)))return flg[kk]}return null}
 function card(c,r,x,y,w,h){
