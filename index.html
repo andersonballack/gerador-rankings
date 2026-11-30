@@ -138,6 +138,8 @@ th{color:var(--mut);font-weight:600}
 <div><label>Tamanho do texto da legenda</label><input type="range" id="sc" min="50" max="150"></div>
 <div><label>Formato dos números</label><select id="nf" style="width:100%"><option value="pt">Português (73.609)</option><option value="en">Inglês (73,609)</option><option value="raw">Sem formatação</option></select></div>
 <div><label>Idioma do vídeo (traduz países, rótulos e posição)</label><select id="lang" style="width:100%"><option value="none">Não traduzir</option><option value="pt">Português</option><option value="en">English</option></select></div>
+<div><label>Contorno do texto (espessura: 0 = sem)</label><input type="range" id="tC" min="0" max="10" step="0.5"></div>
+<div><label>Cor do contorno do texto</label><input type="color" id="tCc"></div>
 </div>
 <h3>Mostrar ou ocultar</h3>
 <div class="g">
@@ -152,6 +154,9 @@ th{color:var(--mut);font-weight:600}
 <div><label>Altura da faixa do nome</label><input type="range" id="hb" min="6" max="30"></div>
 <div><label>Altura do bloco de dados</label><input type="range" id="hi" min="8" max="35"></div>
 <div><label>Altura do bloco de baixo</label><input type="range" id="hg" min="10" max="45"></div>
+<div><label>Tamanho da bandeira (geral; cada card pode ter o seu)</label><input type="range" id="fZ" min="0.5" max="1.6" step="0.05"></div>
+<div><label>Contorno da bandeira (espessura: 0 = sem)</label><input type="range" id="fC" min="0" max="10" step="0.5"></div>
+<div><label>Cor do contorno da bandeira</label><input type="color" id="fCc"></div>
 </div>
 <div class="r"><button class="p" data-go="t3">Próximo: Cards →</button></div>
 </div>
@@ -216,7 +221,7 @@ th{color:var(--mut);font-weight:600}
 
 <script>
 const $=id=>document.getElementById(id);
-const S={lang:'none',nf:'pt',sp:true,sb:true,si:true,sg:true,part:4,kb:2500,sn:100,sd:100,sc:100,mg:0,gp:2,hold:15,hb:12,hi:17,hg:22,order:'nig',bg:'#0b1220',bn:'#0b3c4c',bt:'#ffffff',ib:'#f4ee1b',it:'#111111',gb:'#77706a',gt:'#ffffff',font:'Arial',mode:'scroll',n:5,rows:1,dur:60,res:720,rowsData:[]};
+const S={lang:'none',nf:'pt',sp:true,sb:true,si:true,sg:true,part:4,kb:2500,sn:100,sd:100,sc:100,mg:0,gp:2,hold:15,hb:12,hi:17,hg:22,order:'nig',bg:'#0b1220',bn:'#0b3c4c',bt:'#ffffff',ib:'#f4ee1b',it:'#111111',gb:'#77706a',gt:'#ffffff',font:'Arial',mode:'scroll',n:5,rows:1,dur:60,res:720,rowsData:[],fC:0,fCc:'#ffffff',tC:0,tCc:'#000000',fZ:1};
 const SDEF=JSON.parse(JSON.stringify(S));
 const imgs={};const cv=$('cv'),cx=cv.getContext('2d');
 try{const k=JSON.parse(localStorage.getItem('vf2')||'null');if(k)Object.assign(S,k)}catch(e){}
@@ -240,10 +245,13 @@ const ALPHA3={br:'bra',ve:'ven',co:'col',ar:'arg',cl:'chl',pe:'per',mx:'mex',us:
 function codesOf(s){const n=NORM(s);const out=new Set();if(/^[a-z]{2,3}$/.test(n))out.add(n);const a2=SIG[n];if(a2){out.add(a2);if(ALPHA3[a2])out.add(ALPHA3[a2])}return[...out]}
 function imgPor(s){if(!s)return null;const k=key(s);if(imgs[k])return imgs[k];const cs=codesOf(s);
  for(const kk in imgs){if(kk.endsWith('-'+k))return imgs[kk];const tk=kk.split('-');if(cs.some(c=>tk.includes(c)))return imgs[kk]}return null}
+let CS=1;
+function tx(c,t,x,y){if(S.tC>0){c.save();c.lineWidth=S.tC*CS*2;c.strokeStyle=S.tCc||'#000000';c.lineJoin='round';c.strokeText(t,x,y);c.restore()}c.fillText(t,x,y)}
+function flagBorda(c,im,x,y,w,h,z){if(!(S.fC>0))return;z=z||1;const r=Math.min(w/im.width,h/im.height)*z,dw=im.width*r,dh=im.height*r,dx=x+(w-dw)/2,dy=y+(h-dh)/2;c.save();c.lineWidth=S.fC*CS;c.strokeStyle=S.fCc||'#ffffff';c.lineJoin='round';c.strokeRect(dx,dy,dw,dh);c.restore()}
 function card(c,r,x,y,w,h){
  const V=k=>k==='bn'?(r.cor||S.bn):(r.o&&r.o[k]!==undefined?r.o[k]:S[k]);
  FNT=V('font');
- const s=Math.min(w/300,h/440),hasI=(r.label||r.value)&&S.si!==false,hasB=(r.foto2||r.cap)&&S.sg!==false;
+ const s=Math.min(w/300,h/440);CS=s;const hasI=(r.label||r.value)&&S.si!==false,hasB=(r.foto2||r.cap)&&S.sg!==false;
  const bH=S.sb===false?0:h*V('hb')/100,iH=hasI?h*V('hi')/100:0,gH=hasB?h*V('hg')/100:0,tH=Math.max(h*.1,h-bH-iH-gH);
  const sn=V('sn')/100,sd=V('sd')/100,sc=V('sc')/100;
  const P=tr('p',r.pos),N=tr('c',r.name),L=tr('l',r.label),K=tr('c',r.cap);
@@ -251,18 +259,18 @@ function card(c,r,x,y,w,h){
  const im=imgPor(r.foto||r.name);
  c.fillStyle='#1d232e';c.fillRect(x,y,w,tH);
  if(im){c.save();c.beginPath();c.rect(x,y,w,tH);c.clip();pic(c,im,x,y,w,tH,'cover',r.z,r.ox,r.oy);c.restore()}
- if(P&&S.sp!==false){c.font='bold '+22*s+'px '+FNT;const tw=c.measureText(P).width+16*s;c.fillStyle=V('ib');c.fillRect(x,y+6*s,tw,28*s);c.fillStyle=V('it');c.textAlign='left';c.textBaseline='middle';c.fillText(P,x+8*s,y+20*s)}
+ if(P&&S.sp!==false){c.font='bold '+22*s+'px '+FNT;const tw=c.measureText(P).width+16*s;c.fillStyle=V('ib');c.fillRect(x,y+6*s,tw,28*s);c.fillStyle=V('it');c.textAlign='left';c.textBaseline='middle';tx(c,P,x+8*s,y+20*s)}
  c.textAlign='center';c.textBaseline='middle';
  let yy=y+tH;
  const B={
-  n:()=>{if(S.sb===false)return;c.fillStyle=V('bn');c.fillRect(x,yy,w,bH);c.fillStyle=V('bt');fit(c,N,w*.94,bH*.6*sn,'bold');c.fillText(N,x+w/2,yy+bH/2);yy+=bH},
+  n:()=>{if(S.sb===false)return;c.fillStyle=V('bn');c.fillRect(x,yy,w,bH);c.fillStyle=V('bt');fit(c,N,w*.94,bH*.6*sn,'bold');tx(c,N,x+w/2,yy+bH/2);yy+=bH},
   i:()=>{if(!hasI)return;c.fillStyle=V('ib');c.fillRect(x,yy,w,iH);c.fillStyle=V('it');
-   if(r.value){const val=fmtNum(r.value);fit(c,L,w*.9,iH*.27*sd,'bold');c.fillText(L,x+w/2,yy+iH*.22);fit(c,val,w*.94,iH*.55*sd,'bold');c.fillText(val,x+w/2,yy+iH*.65)}
-   else{fit(c,L,w*.9,iH*.4*sd,'bold');c.fillText(L,x+w/2,yy+iH/2)}
+   if(r.value){const val=fmtNum(r.value);fit(c,L,w*.9,iH*.27*sd,'bold');tx(c,L,x+w/2,yy+iH*.22);fit(c,val,w*.94,iH*.55*sd,'bold');tx(c,val,x+w/2,yy+iH*.65)}
+   else{fit(c,L,w*.9,iH*.4*sd,'bold');tx(c,L,x+w/2,yy+iH/2)}
    yy+=iH},
   g:()=>{if(!hasB)return;c.fillStyle=V('gb');c.fillRect(x,yy,w,gH);const f=imgPor(r.foto2)||imgPor(r.cap);const ph=r.cap?gH*.64:gH*.9;
-   if(f)pic(c,f,x+w*.08,yy+gH*.05,w*.84,ph,'contain',r.z2);
-   if(r.cap){c.fillStyle=V('gt');fit(c,K,w*.9,gH*.22*sc,'bold');c.fillText(K,x+w/2,yy+gH*.86)}yy+=gH}};
+   if(f){const zf=r.z2!==undefined?r.z2:(S.fZ||1);pic(c,f,x+w*.08,yy+gH*.05,w*.84,ph,'contain',zf);flagBorda(c,f,x+w*.08,yy+gH*.05,w*.84,ph,zf)}
+   if(r.cap){c.fillStyle=V('gt');fit(c,K,w*.9,gH*.22*sc,'bold');tx(c,K,x+w/2,yy+gH*.86)}yy+=gH}};
  (V('order')||'nig').split('').forEach(k=>B[k]());
  c.restore();
 }
@@ -403,7 +411,7 @@ function openEd(i){ei=i;$('edt').textContent='Editar card: '+(D()[i].name||i+1);
 [['ez','z'],['eox','ox'],['eoy','oy'],['ez2','z2']].forEach(([id,k])=>{$(id).oninput=()=>{const r=D()[ei];if(!r)return;r[k]=+$(id).value;save();prev()}});
 $('bRst').onclick=()=>{const r=D()[ei];if(!r)return;delete r.z;delete r.ox;delete r.oy;delete r.z2;delete r.o;r.cor='';save();fillEd();prev()};
 $('bEdc').onclick=()=>{ei=-1;$('ed').hidden=true;prev()};
-function syncUI(){CC.clear();['sp','sb','si','sg'].forEach(k=>$(k).checked=S[k]!==false);['bg','bn','bt','ib','it','gb','gt','font','order','mode','res','kb','part','nf','lang'].forEach(k=>$(k).value=S[k]);['hb','hi','hg','mg','gp','sn','sd','sc','n','dur','hold'].forEach(k=>$(k).value=S[k]);$('rows').value=S.rows;$('lay').value='';cv.width=S.res*16/9;cv.height=S.res;build()}
+function syncUI(){CC.clear();['sp','sb','si','sg'].forEach(k=>$(k).checked=S[k]!==false);['bg','bn','bt','ib','it','gb','gt','font','order','mode','res','kb','part','nf','lang'].forEach(k=>$(k).value=S[k]);['hb','hi','hg','mg','gp','sn','sd','sc','n','dur','hold'].forEach(k=>$(k).value=S[k]);$('rows').value=S.rows;$('lay').value='';['fC','tC'].forEach(k=>$(k).value=S[k]||0);$('fZ').value=S.fZ||1;['fCc','tCc'].forEach(k=>$(k).value=S[k]);cv.width=S.res*16/9;cv.height=S.res;build()}
 function aplicar(s){const o=JSON.parse(s);Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,o);try{localStorage.setItem('vf2',s)}catch(e){}$('ed').hidden=true;ei=-1;syncUI();btnH();$('st').textContent='Estado anterior restaurado.'}
 function desfazer(){if(H.length<2)return;RD.push(H.pop());aplicar(H[H.length-1])}
 function refazer(){if(!RD.length)return;const s=RD.pop();H.push(s);aplicar(s)}
@@ -484,6 +492,9 @@ $('fProj').onchange=async e=>{const f=e.target.files[0];if(!f)return;
  catch(x){$('st').textContent='Este arquivo não é um projeto válido.'}
  e.target.value=''};
 pRefresh();
+['fC','tC'].forEach(k=>{const e=$(k);e.value=S[k]||0;e.oninput=()=>{S[k]=+e.value;save();prev()}});
+$('fZ').value=S.fZ||1;$('fZ').oninput=()=>{S.fZ=+$('fZ').value;save();prev()};
+['fCc','tCc'].forEach(k=>{const e=$(k);e.value=S[k];e.oninput=()=>{S[k]=e.value;save();prev()}});
 </script>
 </body>
 </html>
