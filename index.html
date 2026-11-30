@@ -69,6 +69,25 @@ th{color:var(--mut);font-weight:600}
 </div>
 
 <div class="side">
+<div class="c" id="pbar" style="margin-bottom:10px">
+<h2>Projeto</h2>
+<label>Nome do projeto</label>
+<input type="text" id="pNome" placeholder="Ex.: Ranking Brasil - Português" style="width:100%">
+<div class="r">
+<button id="bNovo" class="p">+ Novo projeto</button>
+<button id="bSalvarP">💾 Salvar projeto</button>
+</div>
+<label style="margin-top:10px">Projetos salvos neste navegador</label>
+<select id="pLista" style="width:100%"></select>
+<div class="r">
+<button id="bAbrirP">Abrir</button>
+<button id="bApagarP">Apagar</button>
+<button id="bExpP">⬇ Exportar .json</button>
+<label class="btn" style="margin:0">📂 Importar .json<input type="file" id="fProj" accept=".json,application/json" hidden></label>
+</div>
+<div class="s" id="pst"></div>
+<div class="s">Salvo: planilha e configurações. Fotos e bandeiras não ficam salvas: envie de novo ao abrir o projeto.</div>
+</div>
 <div class="steps" id="steps">
 <button data-t="t1" class="on">1 · Dados</button>
 <button data-t="t2">2 · Design</button>
@@ -198,6 +217,7 @@ th{color:var(--mut);font-weight:600}
 <script>
 const $=id=>document.getElementById(id);
 const S={lang:'none',nf:'pt',sp:true,sb:true,si:true,sg:true,part:4,kb:2500,sn:100,sd:100,sc:100,mg:0,gp:2,hold:15,hb:12,hi:17,hg:22,order:'nig',bg:'#0b1220',bn:'#0b3c4c',bt:'#ffffff',ib:'#f4ee1b',it:'#111111',gb:'#77706a',gt:'#ffffff',font:'Arial',mode:'scroll',n:5,rows:1,dur:60,res:720,rowsData:[]};
+const SDEF=JSON.parse(JSON.stringify(S));
 const imgs={};const cv=$('cv'),cx=cv.getContext('2d');
 try{const k=JSON.parse(localStorage.getItem('vf2')||'null');if(k)Object.assign(S,k)}catch(e){}
 const CC=new Map();const H=[],RD=[];let lastT=0;
@@ -406,6 +426,57 @@ document.querySelectorAll('[data-t],[data-go]').forEach(b=>b.addEventListener('c
 $('nf').value=S.nf;$('nf').onchange=()=>{S.nf=$('nf').value;save();prev()};
 
 $('lang').value=S.lang;$('lang').onchange=()=>{S.lang=$('lang').value;if(S.lang==='pt'||S.lang==='en'){S.nf=S.lang;$('nf').value=S.nf}save();prev()};
+
+/* projetos */
+const PK='vfProjetos',PMAX=10;
+const getProj=()=>{try{return JSON.parse(localStorage.getItem(PK)||'[]')}catch(e){return[]}};
+const setProj=a=>{try{localStorage.setItem(PK,JSON.stringify(a));return true}catch(e){return false}};
+const temAlgo=()=>D().length||Object.keys(imgs).length;
+const snap=()=>JSON.parse(JSON.stringify(S));
+function pRefresh(msg){const a=getProj(),sel=$('pLista');sel.textContent='';
+ if(!a.length){const o=document.createElement('option');o.value='';o.textContent='Nenhum projeto salvo';sel.appendChild(o)}
+ a.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name+' ('+new Date(p.saved).toLocaleDateString('pt-BR')+')';sel.appendChild(o)});
+ $('pst').textContent=(msg?msg+' ':'')+a.length+' de '+PMAX+' projetos salvos neste navegador.'}
+function aplicarNovo(o){aplicar(JSON.stringify(o));H.push(JSON.stringify(S));RD.length=0;btnH();chk()}
+$('bNovo').onclick=()=>{
+ if(temAlgo()&&!confirm('Começar um projeto novo? A planilha e as imagens atuais serão descartadas. Os projetos salvos não são apagados.'))return;
+ Object.keys(imgs).forEach(k=>delete imgs[k]);
+ const o=JSON.parse(JSON.stringify(SDEF));o.lang=S.lang;o.nf=S.nf;
+ aplicarNovo(o);$('pNome').value='';irTab('t1');
+ $('st').textContent='Projeto novo pronto. Importe a planilha na etapa 1.'};
+$('bSalvarP').onclick=()=>{
+ const nome=($('pNome').value||'').trim()||('Projeto de '+new Date().toLocaleDateString('pt-BR'));
+ const a=getProj(),ex=a.findIndex(p=>p.name===nome);
+ if(ex<0&&a.length>=PMAX){$('pst').textContent='Você já tem '+PMAX+' projetos salvos. Apague um antes de salvar outro, ou exporte pelo arquivo .json.';return}
+ const item={id:ex>=0?a[ex].id:Date.now().toString(36),name:nome,saved:Date.now(),S:snap()};
+ if(ex>=0)a[ex]=item;else a.push(item);
+ if(!setProj(a)){$('pst').textContent='O navegador não tem mais espaço para salvar. Apague projetos antigos ou exporte o arquivo .json.';return}
+ pRefresh((ex>=0?'Projeto "'+nome+'" atualizado.':'Projeto "'+nome+'" salvo.'));$('pLista').value=item.id};
+$('bAbrirP').onclick=()=>{
+ const p=getProj().find(x=>x.id===$('pLista').value);if(!p)return;
+ if(temAlgo()&&!confirm('Trocar pelo projeto salvo? A planilha e as imagens atuais serão substituídas. Salve antes se quiser guardar o atual.'))return;
+ Object.keys(imgs).forEach(k=>delete imgs[k]);
+ aplicarNovo(Object.assign(JSON.parse(JSON.stringify(SDEF)),p.S));
+ $('pNome').value=p.name;pRefresh();$('pLista').value=p.id;
+ $('st').textContent='Projeto "'+p.name+'" aberto. Envie de novo as fotos e bandeiras.';irTab('t1')};
+$('bApagarP').onclick=()=>{
+ const a=getProj(),i=a.findIndex(x=>x.id===$('pLista').value);if(i<0)return;
+ if(!confirm('Apagar o projeto "'+a[i].name+'"?'))return;
+ a.splice(i,1);setProj(a);pRefresh('Projeto apagado.')};
+$('bExpP').onclick=()=>{
+ const nome=($('pNome').value||'').trim()||'projeto';
+ const txt=JSON.stringify({versao:1,name:nome,S:snap()},null,1);
+ salvar(nome.replace(/[\\/:*?"<>|]+/g,'-')+'.json',txt)};
+$('fProj').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const j=JSON.parse(await f.text());if(!j||!j.S||typeof j.S!=='object')throw new Error('invalido');
+  if(temAlgo()&&!confirm('Abrir o projeto do arquivo? A planilha e as imagens atuais serão substituídas.'))return;
+  Object.keys(imgs).forEach(k=>delete imgs[k]);
+  const nome=j.name||f.name.replace(/\.json$/i,'');
+  aplicarNovo(Object.assign(JSON.parse(JSON.stringify(SDEF)),j.S));$('pNome').value=nome;pRefresh();
+  $('st').textContent='Projeto "'+nome+'" importado. Envie de novo as fotos e bandeiras.';irTab('t1')}
+ catch(x){$('st').textContent='Este arquivo não é um projeto válido.'}
+ e.target.value=''};
+pRefresh();
 </script>
 </body>
 </html>
