@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gerador de Vídeo de Rankings</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f4f5f7;--card:#fff;--tx:#1a1d24;--mut:#5b6472;--bd:#d9dde4;--ac:#e8590c;--acx:#fff;color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12141a;--card:#1c1f27;--tx:#eef0f4;--mut:#9aa3b2;--bd:#323744;--ac:#ff8a3d;--acx:#12141a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12141a;--card:#1c1f27;--tx:#eef0f4;--mut:#9aa3b2;--bd:#323744;--ac:#ff8a3d;--acx:#12141a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:12px}
+.w{max-width:980px;margin:0 auto}
+h1{font-size:20px;margin:4px 0 12px}h2{font-size:15px;margin:0 0 10px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+canvas{width:100%;display:block;border-radius:8px;background:#000}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+input,select,textarea,button,.btn{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px}
+textarea{width:100%;min-height:90px;resize:vertical}
+input[type=color]{padding:2px;height:36px;width:100%}
+input[type=range]{width:100%;padding:0}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.r{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,.btn{cursor:pointer;display:inline-block}
+[hidden]{display:none!important}
+button:disabled{opacity:.4;cursor:default}
+button.p{background:var(--ac);color:var(--acx);border-color:var(--ac);font-weight:600}
+.s{font-size:13px;color:var(--mut);margin-top:8px}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px}
+td,th{padding:3px;font-size:12px;text-align:left}td input{width:100%;padding:5px}td input[type=color]{height:30px;min-width:38px}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>🎬 Gerador de Vídeo de Rankings</h1>
+
+<div class="c">
+<canvas id="cv" width="1280" height="720"></canvas>
+<input type="range" id="sl" min="0" max="1000" value="0" style="margin-top:10px">
+<div class="r">
+<button id="bPlay">▶ Pré-visualizar</button>
+<button id="bExp" class="p">⚡ Exportar MP4 (rápido)</button>
+<button id="bRec">⏺ Gravar vídeo (alternativo)</button>
+<button id="bStop" hidden>⏹ Parar</button>
+<button id="bUndo" disabled>↶ Desfazer</button>
+<button id="bRedo" disabled>↷ Refazer</button>
+<button id="bSave" class="p" hidden>⬇ Salvar vídeo</button>
+</div>
+<div class="r" id="parts"></div>
+<div class="s" id="st">Importe os dados abaixo. Durante a gravação, mantenha esta aba aberta e em primeiro plano.</div>
+</div>
+
+<div class="c">
+<h2>1. Importar dados</h2>
+<label>Cole as linhas do Excel. Colunas: Posição, Nome, Rótulo, Valor, Foto, Foto 2, Legenda, Cor</label>
+<textarea id="paste" placeholder="10th&#9;Salvador&#9;Population&#9;2,593,321&#9;salvador&#9;brazil&#9;Brazil"></textarea>
+<div class="r">
+<button id="bPaste" class="p">Importar texto colado</button>
+<label class="btn" style="margin:0"><input type="file" id="fData" accept=".xlsx,.xls,.csv,.txt" hidden>📄 Subir Excel/CSV</label>
+<label class="btn" style="margin:0"><input type="file" id="fImg" accept="image/*" multiple hidden>🖼 Subir fotos e bandeiras</label>
+<button id="bTpl">Baixar planilha modelo</button>
+</div>
+<div class="s">Cada imagem é ligada pelo nome do arquivo: <b>salvador.jpg</b> serve para a linha com <b>salvador</b> na coluna Foto (ou no Nome). A coluna Foto 2 é a bandeira ou imagem pequena de baixo. <span id="imgc">0 imagens.</span></div>
+</div>
+
+<div class="c">
+<h2>2. Layout e vídeo</h2>
+<div class="g">
+<div><label>Modo</label><select id="mode" style="width:100%"><option value="scroll">Rolagem contínua</option><option value="pages">Páginas (para e troca)</option></select></div>
+<div><label>Cards por tela (colunas)</label><input type="number" id="n" min="1" max="10" style="width:100%"></div>
+<div><label>Layout rápido</label><select id="lay" style="width:100%"><option value="">Personalizado</option><option value="1x1">1 quadro na tela</option><option value="2x1">2 quadros na tela</option><option value="3x1">3 quadros na tela</option><option value="4x1">4 quadros na tela</option><option value="2x2">4 quadros (2 em cima, 2 embaixo)</option><option value="3x2">6 quadros (3 em cima, 3 embaixo)</option></select></div>
+<div><label>Linhas de cards</label><select id="rows" style="width:100%"><option value="1">1 linha</option><option value="2">2 linhas</option><option value="3">3 linhas</option></select></div>
+<div><label id="durl">Duração da rolagem (s)</label><input type="number" id="dur" min="2" max="1800" style="width:100%"></div>
+<div><label>Tela final parada (segundos)</label><input type="number" id="hold" min="0" max="120" style="width:100%"></div>
+<div><label>Fonte</label><select id="font" style="width:100%"><option>Arial</option><option>Impact</option><option>Georgia</option><option>Trebuchet MS</option><option>Verdana</option></select></div>
+<div><label>Qualidade</label><select id="res" style="width:100%"><option value="720">720p</option><option value="1080">1080p</option></select></div>
+<div><label>Tamanho do arquivo</label><select id="kb" style="width:100%"><option value="2500">Leve (~2,5 Mbps)</option><option value="4000">Normal (~4 Mbps)</option><option value="8000">Alta (~8 Mbps)</option></select></div>
+<div><label>Dividir o vídeo em partes</label><select id="part" style="width:100%"><option value="0">Não dividir</option><option value="2">Partes de 2 min</option><option value="4">Partes de 4 min</option></select></div>
+<div><label>Fundo do vídeo</label><input type="color" id="bg"></div>
+<div><label>Faixa do nome</label><input type="color" id="bn"></div>
+<div><label>Texto do nome</label><input type="color" id="bt"></div>
+<div><label>Bloco de dados</label><input type="color" id="ib"></div>
+<div><label>Texto dos dados</label><input type="color" id="it"></div>
+<div><label>Bloco de baixo</label><input type="color" id="gb"></div>
+<div><label>Texto de baixo</label><input type="color" id="gt"></div>
+<div><label>Ordem dos blocos</label><select id="order" style="width:100%"><option value="nig">Nome, dados, bandeira</option><option value="ngi">Nome, bandeira, dados</option><option value="ing">Dados, nome, bandeira</option><option value="gni">Bandeira, nome, dados</option></select></div>
+<div><label>Altura da faixa do nome</label><input type="range" id="hb" min="6" max="30"></div>
+<div><label>Altura do bloco de dados</label><input type="range" id="hi" min="8" max="35"></div>
+<div><label>Altura do bloco de baixo</label><input type="range" id="hg" min="10" max="45"></div>
+<div><label>Borda de cima e de baixo</label><input type="range" id="mg" min="0" max="8" step="0.5"></div>
+<div><label>Espaço entre os cards</label><input type="range" id="gp" min="0" max="5" step="0.5"></div>
+<div><label>Tamanho do texto do nome</label><input type="range" id="sn" min="50" max="150"></div>
+<div><label>Tamanho do texto dos dados</label><input type="range" id="sd" min="50" max="150"></div>
+<div><label>Tamanho do texto da legenda</label><input type="range" id="sc" min="50" max="150"></div>
+</div>
+<div class="s" id="tot"></div>
+</div>
+
+<div class="c">
+<h2>3. Cards (edite como quiser)</h2>
+<div class="t"><table id="tb"></table></div>
+<div id="ed" class="c" hidden style="margin:10px 0 0"><h2 id="edt">Editar card</h2>
+<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx);margin:0 0 10px"><input type="checkbox" id="eall" checked style="width:auto"> Aplicar a todos os cards (desmarque para mudar só este)</label>
+<canvas id="cv2" width="360" height="520" style="max-width:360px"></canvas>
+<h2 style="margin-top:12px">Cores, tamanhos e estilo</h2>
+<div class="g">
+<div><label>Faixa do nome</label><input type="color" id="e_bn"></div>
+<div><label>Texto do nome</label><input type="color" id="e_bt"></div>
+<div><label>Bloco de dados</label><input type="color" id="e_ib"></div>
+<div><label>Texto dos dados</label><input type="color" id="e_it"></div>
+<div><label>Bloco de baixo</label><input type="color" id="e_gb"></div>
+<div><label>Texto de baixo</label><input type="color" id="e_gt"></div>
+<div><label>Fonte</label><select id="e_font" style="width:100%"><option>Arial</option><option>Impact</option><option>Georgia</option><option>Trebuchet MS</option><option>Verdana</option></select></div>
+<div><label>Ordem dos blocos</label><select id="e_order" style="width:100%"><option value="nig">Nome, dados, bandeira</option><option value="ngi">Nome, bandeira, dados</option><option value="ing">Dados, nome, bandeira</option><option value="gni">Bandeira, nome, dados</option></select></div>
+<div><label>Altura da faixa do nome</label><input type="range" id="e_hb" min="6" max="30"></div>
+<div><label>Altura do bloco de dados</label><input type="range" id="e_hi" min="8" max="35"></div>
+<div><label>Altura do bloco de baixo</label><input type="range" id="e_hg" min="10" max="45"></div>
+<div><label>Tamanho do nome</label><input type="range" id="e_sn" min="50" max="150"></div>
+<div><label>Tamanho dos dados</label><input type="range" id="e_sd" min="50" max="150"></div>
+<div><label>Tamanho da legenda</label><input type="range" id="e_sc" min="50" max="150"></div>
+</div>
+<h2 style="margin-top:12px">Foto (só este card)</h2>
+<div class="g"><div><label>Zoom da foto</label><input type="range" id="ez" min="1" max="3" step="0.05"></div><div><label>Mover foto na horizontal</label><input type="range" id="eox" min="-100" max="100"></div><div><label>Mover foto na vertical</label><input type="range" id="eoy" min="-100" max="100"></div><div><label>Zoom da bandeira</label><input type="range" id="ez2" min="0.5" max="1.6" step="0.05"></div></div>
+<div class="r"><button id="bRst">Voltar ao automático</button><button id="bEdc" class="p">Concluir</button></div></div>
+<div class="r"><button id="bAdd">+ Card</button><button id="bClr">Aplicar cor global da faixa a todos</button></div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const S={part:4,kb:2500,sn:100,sd:100,sc:100,mg:0,gp:2,hold:15,hb:12,hi:17,hg:22,order:'nig',bg:'#0b1220',bn:'#0b3c4c',bt:'#ffffff',ib:'#f4ee1b',it:'#111111',gb:'#77706a',gt:'#ffffff',font:'Arial',mode:'scroll',n:5,rows:1,dur:60,res:720,rowsData:[]};
+const imgs={};const cv=$('cv'),cx=cv.getContext('2d');
+try{const k=JSON.parse(localStorage.getItem('vf2')||'null');if(k)Object.assign(S,k)}catch(e){}
+const CC=new Map();const H=[],RD=[];let lastT=0;
+const save=()=>{CC.clear();const s=JSON.stringify(S);try{localStorage.setItem('vf2',s)}catch(e){}if(H.length&&H[H.length-1]===s)return;const t=Date.now();if(H.length>1&&t-lastT<700)H[H.length-1]=s;else H.push(s);lastT=t;RD.length=0;if(H.length>200)H.shift();btnH()};
+H.push(JSON.stringify(S));
+function btnH(){const u=$('bUndo'),r=$('bRedo');if(u)u.disabled=H.length<2;if(r)r.disabled=!RD.length}
+const key=s=>String(s||'').toLowerCase().trim().replace(/\.[a-z0-9]+$/,'');
+const D=()=>S.rowsData;
+
+let FNT=null;
+function fit(c,t,mw,sz,wt){const F=FNT||S.font;c.font=wt+' '+sz+'px '+F;while(c.measureText(t).width>mw&&sz>6){sz-=1;c.font=wt+' '+sz+'px '+F}return sz}
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function pic(c,im,x,y,w,h,mode,z,ox,oy){z=z||1;const r=(mode==='cover'?Math.max(w/im.width,h/im.height):Math.min(w/im.width,h/im.height))*z,iw=im.width*r,ih=im.height*r;c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.drawImage(im,x+(w-iw)/2+(ox||0)/100*Math.max(0,iw-w)/2,y+(h-ih)/2+(oy||0)/100*Math.max(0,ih-h)/2,iw,ih);c.restore()}
+
+function card(c,r,x,y,w,h){
+ const V=k=>k==='bn'?(r.cor||S.bn):(r.o&&r.o[k]!==undefined?r.o[k]:S[k]);
+ FNT=V('font');
+ const s=Math.min(w/300,h/440),hasI=r.label||r.value,hasB=r.foto2||r.cap;
+ const bH=h*V('hb')/100,iH=hasI?h*V('hi')/100:0,gH=hasB?h*V('hg')/100:0,tH=Math.max(h*.1,h-bH-iH-gH);
+ const sn=V('sn')/100,sd=V('sd')/100,sc=V('sc')/100;
+ c.save();rr(c,x,y,w,h,6*s);c.clip();
+ const im=imgs[key(r.foto||r.name)];
+ c.fillStyle='#1d232e';c.fillRect(x,y,w,tH);
+ if(im){c.save();c.beginPath();c.rect(x,y,w,tH);c.clip();pic(c,im,x,y,w,tH,'cover',r.z,r.ox,r.oy);c.restore()}
+ if(r.pos){c.font='bold '+22*s+'px '+FNT;const tw=c.measureText(r.pos).width+16*s;c.fillStyle=V('ib');c.fillRect(x,y+6*s,tw,28*s);c.fillStyle=V('it');c.textAlign='left';c.textBaseline='middle';c.fillText(r.pos,x+8*s,y+20*s)}
+ c.textAlign='center';c.textBaseline='middle';
+ let yy=y+tH;
+ const B={
+  n:()=>{c.fillStyle=V('bn');c.fillRect(x,yy,w,bH);c.fillStyle=V('bt');fit(c,r.name,w*.94,bH*.6*sn,'bold');c.fillText(r.name,x+w/2,yy+bH/2);yy+=bH},
+  i:()=>{if(!hasI)return;c.fillStyle=V('ib');c.fillRect(x,yy,w,iH);c.fillStyle=V('it');
+   if(r.value){fit(c,r.label,w*.9,iH*.27*sd,'bold');c.fillText(r.label,x+w/2,yy+iH*.22);fit(c,r.value,w*.94,iH*.55*sd,'bold');c.fillText(r.value,x+w/2,yy+iH*.65)}
+   else{fit(c,r.label,w*.9,iH*.4*sd,'bold');c.fillText(r.label,x+w/2,yy+iH/2)}
+   yy+=iH},
+  g:()=>{if(!hasB)return;c.fillStyle=V('gb');c.fillRect(x,yy,w,gH);const f=imgs[key(r.foto2)];const ph=r.cap?gH*.64:gH*.9;
+   if(f)pic(c,f,x+w*.08,yy+gH*.05,w*.84,ph,'contain',r.z2);
+   if(r.cap){c.fillStyle=V('gt');fit(c,r.cap,w*.9,gH*.22*sc,'bold');c.fillText(r.cap,x+w/2,yy+gH*.86)}yy+=gH}};
+ (V('order')||'nig').split('').forEach(k=>B[k]());
+ c.restore();
+}
+function geo(){const W=cv.width,H=cv.height,g=Math.round(H*(S.gp==null?2:S.gp)/100),R=+S.rows,n=D().length,cols=Math.ceil(n/R),N=Math.min(+S.n,Math.max(1,cols));
+ const cw=(W-g*(N+1))/N,m=Math.round(H*(S.mg==null?0:S.mg)/100),ch=(H-2*m-g*(R-1))/R;return{W,H,g,m,R,n,cols,N,cw,ch,step:cw+g,maxS:Math.max(0,cols-N)}}
+function total(){const q=geo();if(!q.n)return 0;if(S.mode==='scroll')return S.dur+(S.hold||0);return Math.ceil(q.cols/q.N)*S.dur+(S.hold||0)}
+function scrollAt(t){const q=geo();
+ if(S.mode==='scroll'){const T=S.dur,l=T>6?1.5:0,p=Math.min(1,Math.max(0,(t-l)/Math.max(1,T-2*l)));return q.maxS*q.step*p}
+ const pg=Math.min(Math.floor(t/S.dur),Math.ceil(q.cols/q.N)-1),loc=t-pg*S.dur,e=Math.min(1,loc/.8),k=e*e*(3-2*e);
+ const px=p=>Math.min(p*q.N,q.maxS)*q.step;return pg===0?0:px(pg-1)+(px(pg)-px(pg-1))*k}
+function cc(i,r,q){let c=CC.get(i);const w=Math.round(q.cw),h=Math.round(q.ch);if(!c||c.width!==w||c.height!==h){c=document.createElement('canvas');c.width=w;c.height=h;card(c.getContext('2d'),r,0,0,w,h);CC.set(i,c)}return c}
+function render(t){const q=geo();cx.fillStyle=S.bg;cx.fillRect(0,0,q.W,q.H);
+ if(!q.n){cx.fillStyle='#fff';cx.textAlign='center';cx.font=q.H*.05+'px '+S.font;cx.fillText('Importe os dados para ver os cards',q.W/2,q.H/2);return}
+ const x0=scrollAt(t);
+ D().forEach((r,i)=>{const col=Math.floor(i/q.R),row=i%q.R,x=q.g+col*q.step-x0;if(x>q.W||x+q.cw<0)return;cx.drawImage(cc(i,r,q),x,q.m+row*(q.ch+q.g))})}
+
+let raf=0,playing=false;
+function play(done){const T=total();if(!T)return;playing=true;const t0=performance.now();let lu=0;$('bStop').hidden=false;
+ (function f(now){if(!playing)return;const t=(now-t0)/1000;
+  if(t>=T){render(T);playing=false;$('bStop').hidden=true;done&&done();return}
+  render(t);if(now-lu>500){lu=now;$('sl').value=t/T*1000;$('st').textContent='Reproduzindo… '+Math.floor(t)+'s de '+Math.round(T)+'s'}raf=requestAnimationFrame(f)})(t0)}
+let canc=false;function stop(){canc=true;playing=false;cancelAnimationFrame(raf);$('bStop').hidden=true}
+let PARTS=[];
+async function exportar(){
+ const T=total();if(!T)return;stop();canc=false;$('bSave').hidden=true;blob=null;PARTS=[];$('parts').textContent='';
+ if(!window.VideoEncoder||!window.Mp4Muxer){$('st').textContent='A exporta\u00e7\u00e3o r\u00e1pida n\u00e3o est\u00e1 dispon\u00edvel neste navegador. Use o Chrome atualizado ou o bot\u00e3o Gravar v\u00eddeo.';return}
+ const W=cv.width,Hh=cv.height,FPS=30,N=Math.round(T*FPS),PL=S.part?Math.round(S.part*60*FPS):N,NP=Math.ceil(N/PL);let cfg=null;
+ for(const cd of ['avc1.640028','avc1.4d0028','avc1.42001f']){const c={codec:cd,width:W,height:Hh,bitrate:(S.kb||2500)*1000,framerate:FPS};try{const r=await VideoEncoder.isConfigSupported(c);if(r.supported){cfg=c;break}}catch(e){}}
+ if(!cfg){$('st').textContent='Este computador n\u00e3o aceita codificar H.264 aqui. Use o bot\u00e3o Gravar v\u00eddeo.';return}
+ $('bExp').disabled=true;$('bStop').hidden=false;let lu=0,err=null;
+ try{
+  for(let p=0;p<NP&&!canc&&!err;p++){
+   const a=p*PL,b=Math.min(N,a+PL);
+   const mux=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:Hh},fastStart:'in-memory'});
+   const enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>{err=e}});enc.configure(cfg);
+   for(let i=a;i<b&&!canc&&!err;i++){
+    render(i/FPS);
+    const f=new VideoFrame(cv,{timestamp:Math.round((i-a)*1e6/FPS),duration:Math.round(1e6/FPS)});
+    enc.encode(f,{keyFrame:(i-a)%60===0});f.close();
+    while(enc.encodeQueueSize>6)await new Promise(r=>setTimeout(r,4));
+    const n=performance.now();if(n-lu>400){lu=n;$('sl').value=i/N*1000;$('st').textContent='Exportando MP4... '+Math.round(i/N*100)+'%'+(NP>1?' (parte '+(p+1)+' de '+NP+')':'');await new Promise(r=>setTimeout(r,0))}
+   }
+   if(!canc&&!err){await enc.flush();mux.finalize();PARTS.push(new Blob([mux.target.buffer],{type:'video/mp4'}))}
+   try{enc.close()}catch(e){}
+  }
+  if(err)$('st').textContent='Erro na exporta\u00e7\u00e3o: '+err.message+'. Use o bot\u00e3o Gravar v\u00eddeo.';
+  else if(canc)$('st').textContent='Exporta\u00e7\u00e3o cancelada.';
+  else if(PARTS.length===1){blob=PARTS[0];vext='mp4';mostrar(blob);$('bSave').hidden=false;$('st').textContent='Pronto! ('+(blob.size/1048576).toFixed(1)+' MB, MP4).'+(blob.size>200*1048576?' Aten\u00e7\u00e3o: passa de 200 MB e pode falhar no app do celular.':'')+' Clique em Salvar v\u00eddeo.'}
+  else{PARTS.forEach((bl,i)=>{const bt=document.createElement('button');bt.className='p';bt.textContent='\u2b07 Salvar parte '+(i+1)+' ('+(bl.size/1048576).toFixed(0)+' MB)';bt.onclick=()=>salvar('video-ranking-parte'+(i+1)+'.mp4',bl);$('parts').appendChild(bt)});$('st').textContent='Pronto! O v\u00eddeo foi dividido em '+PARTS.length+' partes. Salve cada uma e junte em ordem no CapCut (sem cortes, a rolagem continua de uma para a outra).'}
+ }catch(e){$('st').textContent='Erro na exporta\u00e7\u00e3o: '+(e&&e.message||e)+'. Use o bot\u00e3o Gravar v\u00eddeo.'}
+ $('bExp').disabled=false;$('bStop').hidden=true}
+let blob=null,vext='webm';
+function gravar(){if(!total())return;stop();$('bSave').hidden=true;blob=null;
+ if(!window.MediaRecorder){$('st').textContent='Este navegador não grava. Use o Chrome no computador.';return}
+ const mt=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=h264','video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+ const ch=[];const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:(S.kb||2500)*1000});
+ rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ rec.onstop=()=>{blob=new Blob(ch,{type:mt.split(';')[0]});vext=mt.startsWith('video/mp4')?'mp4':'webm';mostrar(blob);$('bSave').hidden=false;$('st').textContent='Pronto! Toque em Salvar vídeo ('+(blob.size/1048576).toFixed(1)+' MB, '+vext.toUpperCase()+').'};
+ rec.start(1000);play(()=>setTimeout(()=>rec.state!=='inactive'&&rec.stop(),400))}
+function mostrar(b){let v=$('vpre');if(!v){v=document.createElement('video');v.id='vpre';v.controls=true;v.style.cssText='width:100%;margin-top:10px;border-radius:8px';$('st').after(v)}v.src=URL.createObjectURL(b)}
+let DL=null;(async()=>{try{DL=window.claude&&await claude.use('downloads')}catch(e){}})();
+async function salvar(name,data){
+ if(!DL){try{DL=window.claude&&await claude.use('downloads')}catch(e){}}
+ if(DL){$('st').textContent='Abrindo o pedido de download... aceite a janela de confirmação que aparecer.';if(data instanceof Blob)mostrar(data);try{const r=await DL.save({filename:name,data});$('st').textContent='Pedido enviado ('+r.status+'). Se apareceu uma janela de confirmação, aceite para baixar.'}catch(e){const c=e&&e.code;$('st').textContent=c==='declined'?'Você recusou o download. Clique em Salvar vídeo de novo e aceite.':c==='too_large'?'O arquivo passou do limite do app (200 MB no Android). Em Tamanho do arquivo escolha Leve e exporte de novo, ou use o computador.':c==='host_unavailable'?'Este app não consegue salvar arquivos. Abra o link no navegador do computador.':'Não foi possível salvar ('+(c||'erro')+(e&&e.message?': '+e.message:'')+'). Se não der, use o vídeo abaixo: botão direito e Salvar vídeo como.'}return}
+ if(data instanceof Blob)mostrar(data);
+ if(window.showSaveFilePicker&&window.__pick){try{const h=await showSaveFilePicker({suggestedName:name});const w=await h.createWritable();await w.write(data);await w.close();$('st').textContent='Arquivo salvo!';return}catch(e){if(e&&e.name==='AbortError'){$('st').textContent='Salvamento cancelado.';return}}}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.appendChild(a);a.click();a.remove();$('st').textContent='Download iniciado: o arquivo vai para a pasta Downloads do seu computador. Se nada aparecer, use o vídeo abaixo: botão direito e Salvar vídeo como.'}catch(e){$('st').textContent='Use o vídeo abaixo: botão direito e Salvar vídeo como.'}
+}
+
+/* dados */
+const hx=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v:'';
+function fromArrays(A){const R=[];A.forEach((r,i)=>{if(!r||!r.length)return;const c=r.map(x=>x==null?'':String(x).trim());if(!c.some(Boolean))return;
+ if(i===0&&(/pos|rank|#/i.test(c[0])||/nome|name/i.test(c[1]||'')))return;
+ R.push({pos:c[0]||'',name:c[1]||'',label:c[2]||'',value:/^\d{4,}$/.test(c[3])?Number(c[3]).toLocaleString('pt-BR'):(c[3]||''),foto:c[4]||'',foto2:c[5]||'',cap:c[6]||'',cor:hx(c[7])})});return R}
+function fromText(t){const d=t.includes('\t')?'\t':(t.includes(';')?';':',');return fromArrays(t.split(/\r?\n/).map(l=>l.split(d)))}
+function setRows(R){if(!R.length){$('st').textContent='Não encontrei linhas válidas. Confira a ordem das colunas.';return}S.rowsData=R;save();build();$('st').textContent=R.length+' cards importados.'}
+$('bPaste').onclick=()=>setRows(fromText($('paste').value));
+$('fData').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{if(/\.xlsx?$/i.test(f.name)&&window.XLSX){const wb=XLSX.read(await f.arrayBuffer());setRows(fromArrays(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1})))}else setRows(fromText(await f.text()))}
+ catch(x){$('st').textContent='Não consegui ler o arquivo.'}e.target.value=''};
+$('fImg').onchange=e=>{[...e.target.files].forEach(f=>{const i=new Image();i.onload=()=>{imgs[key(f.name)]=i;CC.clear();$('imgc').textContent=Object.keys(imgs).length+' imagens.';prev()};i.src=URL.createObjectURL(f)});e.target.value=''};
+$('bTpl').onclick=()=>salvar('modelo-rankings.csv','Posição;Nome;Rótulo;Valor;Foto;Foto 2;Legenda;Cor\n10th;Salvador;Population;2,593,321;salvador;brazil;Brazil;\n9th;Fortaleza;Population;2,609,729;fortaleza;brazil;Brazil;\n8th;Maracaibo;Population;2,637,705;maracaibo;venezuela;Venezuela;\n');
+
+/* tabela */
+const F=[['pos',55],['name',120],['label',90],['value',100],['foto',90],['foto2',90],['cap',90]];
+function build(){const tb=$('tb');tb.textContent='';
+ const h=tb.insertRow();['Pos','Nome','Rótulo','Valor','Foto','Foto 2','Legenda','Faixa','',''].forEach(x=>{const t=document.createElement('th');t.textContent=x;h.appendChild(t)});
+ D().forEach((r,i)=>{const tr=tb.insertRow();
+  F.forEach(([k,w])=>{const inp=document.createElement('input');inp.value=r[k]||'';inp.style.minWidth=w+'px';inp.oninput=()=>{r[k]=inp.value;save();prev()};tr.insertCell().appendChild(inp)});
+  const ci=document.createElement('input');ci.type='color';ci.value=r.cor||S.bn;ci.oninput=()=>{r.cor=ci.value;save();prev()};tr.insertCell().appendChild(ci);
+  const eb=document.createElement('button');eb.textContent='✎ Editar';eb.onclick=()=>openEd(i);tr.insertCell().appendChild(eb);const b=document.createElement('button');b.textContent='✕';b.onclick=()=>{D().splice(i,1);save();build()};tr.insertCell().appendChild(b)});
+ info();prev()}
+function prev(){render(+$('sl').value/1000*total());if(typeof drawEd==='function')drawEd()}
+function info(){const q=geo(),T=total();$('durl').textContent=S.mode==='scroll'?'Duração da rolagem (s)':'Segundos por página';
+ $('tot').textContent=q.n+' cards, '+q.cols+' colunas. Vídeo: '+Math.floor(T/60)+'min '+Math.round(T%60)+'s.'+(S.hold?' (inclui '+S.hold+'s parados no final para a tela final)':'')}
+$('sl').oninput=()=>{stop();prev()};
+$('bAdd').onclick=()=>{D().push({pos:'',name:'Novo',label:'',value:'',foto:'',foto2:'',cap:'',cor:''});save();build()};
+$('bClr').onclick=()=>{D().forEach(r=>r.cor='');save();build()};
+$('bPlay').onclick=()=>{stop();play()};$('bStop').onclick=stop;$('bRec').onclick=gravar;$('bExp').onclick=exportar;$('bSave').onclick=()=>blob?salvar('video-ranking.'+vext,blob):($('st').textContent='Ainda não há vídeo gravado. Clique em Gravar vídeo e espere terminar.');
+
+let ei=-1;
+function drawEd(){const r=D()[ei];if(ei<0||!r)return;const q=geo(),c2=$('cv2'),k=c2.getContext('2d');c2.height=Math.round(c2.width*q.ch/q.cw);k.fillStyle=S.bg;k.fillRect(0,0,c2.width,c2.height);card(k,r,0,0,c2.width,c2.height)}
+const EK=['bn','bt','ib','it','gb','gt','font','order','hb','hi','hg','sn','sd','sc'];
+const eff=(r,k)=>k==='bn'?(r.cor||S.bn):(r.o&&r.o[k]!==undefined?r.o[k]:S[k]);
+function fillEd(){const r=D()[ei]||{};EK.forEach(k=>$('e_'+k).value=eff(r,k));$('ez').value=r.z||1;$('eox').value=r.ox||0;$('eoy').value=r.oy||0;$('ez2').value=r.z2||1}
+function syncG(){['bg','bn','bt','ib','it','gb','gt','font','order'].forEach(k=>$(k).value=S[k]);['hb','hi','hg','sn','sd','sc'].forEach(k=>$(k).value=S[k])}
+function setK(r,k,v){if($('eall').checked){S[k]=v;D().forEach(q=>{if(k==='bn')q.cor='';else if(q.o)delete q.o[k]});syncG();if(k==='bn')build()}else{if(k==='bn')r.cor=v;else{(r.o=r.o||{})[k]=v}}}
+EK.forEach(k=>{const el=$('e_'+k);el.oninput=el.onchange=()=>{const r=D()[ei];if(!r)return;setK(r,k,el.type==='range'?+el.value:el.value);save();prev()}});
+function openEd(i){ei=i;$('edt').textContent='Editar card: '+(D()[i].name||i+1);$('ed').hidden=false;fillEd();drawEd();$('ed').scrollIntoView({block:'nearest'})}
+[['ez','z'],['eox','ox'],['eoy','oy'],['ez2','z2']].forEach(([id,k])=>{$(id).oninput=()=>{const r=D()[ei];if(!r)return;r[k]=+$(id).value;save();prev()}});
+$('bRst').onclick=()=>{const r=D()[ei];if(!r)return;delete r.z;delete r.ox;delete r.oy;delete r.z2;delete r.o;r.cor='';save();fillEd();prev()};
+$('bEdc').onclick=()=>{ei=-1;$('ed').hidden=true;prev()};
+function syncUI(){CC.clear();['bg','bn','bt','ib','it','gb','gt','font','order','mode','res','kb','part'].forEach(k=>$(k).value=S[k]);['hb','hi','hg','mg','gp','sn','sd','sc','n','dur','hold'].forEach(k=>$(k).value=S[k]);$('rows').value=S.rows;$('lay').value='';cv.width=S.res*16/9;cv.height=S.res;build()}
+function aplicar(s){const o=JSON.parse(s);Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,o);try{localStorage.setItem('vf2',s)}catch(e){}$('ed').hidden=true;ei=-1;syncUI();btnH();$('st').textContent='Estado anterior restaurado.'}
+function desfazer(){if(H.length<2)return;RD.push(H.pop());aplicar(H[H.length-1])}
+function refazer(){if(!RD.length)return;const s=RD.pop();H.push(s);aplicar(s)}
+$('bUndo').onclick=desfazer;$('bRedo').onclick=refazer;
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){const k=e.key.toLowerCase();if(k==='z'&&!e.shiftKey){e.preventDefault();desfazer()}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();refazer()}}});
+/* config */
+const M={bg:'bg',bn:'bn',bt:'bt',ib:'ib',it:'it',gb:'gb',gt:'gt',font:'font'};
+Object.keys(M).forEach(k=>{const e=$(k);e.value=S[k];e.oninput=()=>{S[k]=e.value;save();prev()}});
+$('n').value=S.n;$('n').oninput=()=>{S.n=Math.max(1,+$('n').value||1);save();info();prev()};
+$('rows').value=S.rows;$('rows').onchange=()=>{S.rows=+$('rows').value;save();info();prev()};
+$('lay').onchange=()=>{const v=$('lay').value;if(!v)return;const p=v.split('x');S.n=+p[0];S.rows=+p[1];$('n').value=p[0];$('rows').value=p[1];save();info();prev()};
+$('mode').value=S.mode;$('mode').onchange=()=>{S.mode=$('mode').value;S.dur=S.mode==='scroll'?60:8;$('dur').value=S.dur;save();info();prev()};
+$('hold').value=S.hold;$('hold').oninput=()=>{S.hold=Math.max(0,+$('hold').value||0);save();info();prev()};
+$('dur').value=S.dur;$('dur').oninput=()=>{S.dur=Math.max(2,+$('dur').value||8);save();info()};
+$('part').value=S.part;$('part').onchange=()=>{S.part=+$('part').value;save()};
+$('kb').value=S.kb;$('kb').onchange=()=>{S.kb=+$('kb').value;save()};
+$('res').value=S.res;$('res').onchange=()=>{S.res=+$('res').value;cv.width=S.res*16/9;cv.height=S.res;save();prev()};
+['hb','hi','hg','mg','gp','sn','sd','sc'].forEach(k=>{const e=$(k);e.value=S[k];e.oninput=()=>{S[k]=+e.value;save();prev()}});
+$('order').value=S.order;$('order').onchange=()=>{S.order=$('order').value;save();prev()};
+cv.width=S.res*16/9;cv.height=S.res;build();
+</script>
+</body>
+</html>
