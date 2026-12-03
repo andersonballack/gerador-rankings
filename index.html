@@ -140,6 +140,8 @@ th{color:var(--mut);font-weight:600}
 <div><label>Tamanho do texto da legenda</label><input type="range" id="sc" min="50" max="150"></div>
 <div><label>Formato dos números</label><select id="nf" style="width:100%"><option value="pt">Português (73.609)</option><option value="en">Inglês (73,609)</option><option value="raw">Sem formatação</option></select></div>
 <div><label>Idioma do vídeo (traduz países, rótulos e posição)</label><select id="lang" style="width:100%"><option value="none">Não traduzir</option><option value="pt">Português</option><option value="en">English</option></select></div>
+<div><label>Mostrar a função do jogador (coluna Função)</label><select id="mostrarFuncao" style="width:100%"><option value="nao">Não</option><option value="sim">Sim, abaixo do nome</option></select></div>
+<div><label>Cor da função</label><input type="color" id="corFuncao"></div>
 <div><label>Contorno do texto (espessura: 0 = sem)</label><input type="range" id="tC" min="0" max="10" step="0.5"></div>
 <div><label>Cor do contorno do texto</label><input type="color" id="tCc"></div>
 </div>
@@ -160,6 +162,12 @@ th{color:var(--mut);font-weight:600}
 <div><label>Texto do lado direito</label><input type="text" id="rotB" style="width:100%"></div>
 </div>
 <p class="s">Na planilha, use as colunas Antes e Depois com o nome do arquivo de cada foto.</p>
+<h3>Layout dos cards</h3>
+<div class="g"><div><label>Layout</label><select id="layoutPersonal" style="width:100%"><option value="nao">Padrão (o layout de sempre)</option><option value="sim">Personalizado (os elementos abaixo)</option></select></div></div>
+<div class="r"><button id="addRet">+ Quadrado</button><button id="addTxt">+ Texto</button><button id="addCampo">+ Campo da planilha</button><button id="addImg">+ Imagem</button></div>
+<div class="r"><button id="modeloIni">Carregar modelo inicial</button><button id="limpaLay">Limpar tudo</button></div>
+<div id="elLista"></div>
+<p class="s">Os elementos são desenhados na ordem da lista (o primeiro fica por baixo). Posição e tamanho são em porcentagem do card. O mesmo layout vale para todos os cards.</p>
 <h3>Mostrar ou ocultar</h3>
 <div class="g">
 <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx);margin:0"><input type="checkbox" id="sp" style="width:auto"> Número da posição (ex.: 10th)</label>
@@ -214,13 +222,15 @@ th{color:var(--mut);font-weight:600}
 <h2>4. Exportar</h2>
 <h3>Tempo</h3>
 <div class="g">
-<div><label>Modo</label><select id="mode" style="width:100%"><option value="scroll">Rolagem contínua</option><option value="pages">Páginas (para e troca)</option></select></div>
+<div><label>Modo</label><select id="mode" style="width:100%"><option value="scroll">Rolagem contínua</option><option value="pages">Páginas (para e troca)</option><option value="estatico">Estático: só os quadros, sem rolagem nem efeitos</option></select></div>
 <div><label id="durl">Duração da rolagem (s)</label><input type="number" id="dur" min="2" max="1800" style="width:100%"></div>
 <div><label>Tela final parada (segundos)</label><input type="number" id="hold" min="0" max="120" style="width:100%"></div>
 </div>
+<div class="r"><button id="bPNG">🖼 Baixar cada card em PNG</button></div>
 <h3>Qualidade do arquivo</h3>
 <div class="g">
 <div><label>Qualidade</label><select id="res" style="width:100%"><option value="720">720p</option><option value="1080">1080p</option></select></div>
+<div><label>Quadros por segundo (60 = movimento mais suave)</label><select id="fps" style="width:100%"><option value="60">60 fps (suave)</option><option value="30">30 fps (leve)</option></select></div>
 <div><label>Tamanho do arquivo</label><select id="kb" style="width:100%"><option value="2500">Leve (~2,5 Mbps)</option><option value="4000">Normal (~4 Mbps)</option><option value="8000">Alta (~8 Mbps)</option></select></div>
 <div><label>Dividir o vídeo em partes</label><select id="part" style="width:100%"><option value="0">Não dividir</option><option value="2">Partes de 2 min</option><option value="4">Partes de 4 min</option></select></div>
 </div>
@@ -240,7 +250,7 @@ th{color:var(--mut);font-weight:600}
 
 <script>
 const $=id=>document.getElementById(id);
-const S={lang:'none',nf:'pt',sp:true,sb:true,si:true,sg:true,part:4,kb:2500,sn:100,sd:100,sc:100,mg:0,gp:2,hold:15,hb:12,hi:17,hg:22,order:'nig',bg:'#0b1220',bn:'#0b3c4c',bt:'#ffffff',ib:'#f4ee1b',it:'#111111',gb:'#77706a',gt:'#ffffff',font:'Arial',mode:'scroll',n:5,rows:1,dur:60,res:720,rowsData:[],fC:0,fCc:'#ffffff',tC:0,tCc:'#000000',fZ:1,anModo:'nenhuma',anN:3,anDur:1,anContar:'nao',anDest:'nenhum',dCor:'#ffd400',modoCard:'padrao',rotA:'Antes',rotB:'Depois',entrarRol:'sim'};
+const S={lang:'none',nf:'pt',sp:true,sb:true,si:true,sg:true,part:4,kb:2500,sn:100,sd:100,sc:100,mg:0,gp:2,hold:15,hb:12,hi:17,hg:22,order:'nig',bg:'#0b1220',bn:'#0b3c4c',bt:'#ffffff',ib:'#f4ee1b',it:'#111111',gb:'#77706a',gt:'#ffffff',font:'Arial',mode:'scroll',n:5,rows:1,dur:60,res:720,fps:60,rowsData:[],fC:0,fCc:'#ffffff',tC:0,tCc:'#000000',fZ:1,anModo:'nenhuma',anN:3,anDur:1,anContar:'nao',anDest:'nenhum',dCor:'#ffd400',modoCard:'padrao',rotA:'Antes',rotB:'Depois',entrarRol:'sim',mostrarFuncao:'nao',corFuncao:'#ffffff',layoutPersonal:'nao',elementos:[]};
 const SDEF=JSON.parse(JSON.stringify(S));
 const imgs={};
 const flg={};const cv=$('cv'),cx=cv.getContext('2d');
@@ -281,7 +291,23 @@ function cmpFoto(c,r,x,y,w,h,V){const hw=Math.round(w/2),sp=Math.round(CMP.sep||
   c.font='bold '+Math.round(16*CS)+'px '+FNT;const tw=c.measureText(rot).width+14*CS;
   c.fillStyle=V('ib');c.fillRect(lx+6*CS,y+6*CS,tw,22*CS);c.fillStyle=V('it');c.textAlign='left';c.textBaseline='middle';c.fillText(rot,lx+13*CS,y+17*CS);
  });c.restore()}
+function campoTxt(campo,r){switch(campo){case'nome':return r.name||'';case'rotulo':return r.label||'';case'valor':return r.value?fmtNum(String(r.value)):'';case'posicao':return tr('p',r.pos)||'';case'funcao':return r.funcao||'';case'legenda':return tr('c',r.cap)||'';default:return ''}}
+function desenhaElementos(c,r,x,y,w,h){
+ for(const e of S.elementos){if(!e||e.oculto)continue;
+  const ex=x+w*(+e.x||0)/100,ey=y+h*(+e.y||0)/100,ew=w*(+e.w||0)/100,eh=h*(+e.h||0)/100;
+  if(e.tipo==='retangulo'){c.fillStyle=e.cor||'#000000';c.fillRect(Math.round(ex),Math.round(ey),Math.round(ew),Math.round(eh));continue}
+  if(e.tipo==='imagem'){const im=e.campo==='foto2'?(bandeiraPor(r.foto2)||bandeiraPor(r.cap)):e.campo==='antes'?fotoPor(r.antes):e.campo==='depois'?fotoPor(r.depois):fotoPor(r.foto||r.name);
+   if(im){c.save();c.beginPath();c.rect(ex,ey,ew,eh);c.clip();pic(c,im,ex,ey,ew,eh,'cover',1);c.restore()}continue}
+  const t=e.tipo==='campo'?campoTxt(e.campo,r):String(e.texto||'');
+  if(!t)continue;
+  c.fillStyle=e.corTexto||'#ffffff';
+  fit(c,t,ew*.94,Math.max(4,eh*(+e.tam||60)/100),e.negrito===false?'normal':'bold');
+  c.textAlign='center';c.textBaseline='middle';
+  tx(c,t,ex+ew/2,ey+eh/2);
+ }
+}
 function card(c,r,x,y,w,h){x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Math.round(h);
+ if(S.layoutPersonal==='sim'&&Array.isArray(S.elementos)&&S.elementos.length){CS=Math.min(w/300,h/440);desenhaElementos(c,r,x,y,w,h);return}
  const V=k=>k==='bn'?(r.cor||S.bn):(r.o&&r.o[k]!==undefined?r.o[k]:S[k]);
  FNT=V('font');
  const s=Math.min(w/300,h/440);CS=s;const hasI=(r.label||r.value)&&S.si!==false,hasB=(r.foto2||r.cap)&&S.sg!==false;
@@ -296,7 +322,7 @@ function card(c,r,x,y,w,h){x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Mat
  c.textAlign='center';c.textBaseline='middle';
  let yy=y+tH;
  const B={
-  n:()=>{if(S.sb===false)return;c.fillStyle=V('bn');c.fillRect(x,yy,w,bH);c.fillStyle=V('bt');fit(c,N,w*.94,bH*.6*sn,'bold');tx(c,N,x+w/2,yy+bH/2);yy+=bH},
+  n:()=>{if(S.sb===false)return;c.fillStyle=V('bn');c.fillRect(x,yy,w,bH);const fu=S.mostrarFuncao==='sim'&&r.funcao;c.fillStyle=V('bt');fit(c,N,w*.94,bH*(fu?.42:.6)*sn,'bold');tx(c,N,x+w/2,fu?yy+bH*.4:yy+bH/2);if(fu){c.fillStyle=S.corFuncao||'#ffffff';fit(c,String(r.funcao),w*.8,bH*.26*sn,'normal');tx(c,String(r.funcao),x+w/2,yy+bH*.8)}yy+=bH},
   i:()=>{if(!hasI)return;c.fillStyle=V('ib');c.fillRect(x,yy,w,iH);c.fillStyle=V('it');
    if(r.value){const val=fmtNum(r.value);fit(c,L,w*.9,iH*.27*sd,'bold');tx(c,L,x+w/2,yy+iH*.22);fit(c,val,w*.94,iH*.55*sd,'bold');tx(c,val,x+w/2,yy+iH*.65)}
    else{fit(c,L,w*.9,iH*.4*sd,'bold');tx(c,L,x+w/2,yy+iH/2)}
@@ -310,7 +336,7 @@ function card(c,r,x,y,w,h){x=Math.round(x);y=Math.round(y);w=Math.round(w);h=Mat
 function geo(){const W=cv.width,H=cv.height,g=Math.round(H*(S.gp==null?2:S.gp)/100),R=+S.rows,n=D().length,cols=Math.ceil(n/R),N=Math.min(+S.n,Math.max(1,cols));
  const cw=(W-g*(N+1))/N,m=Math.round(H*(S.mg==null?0:S.mg)/100),ch=(H-2*m-g*(R-1))/R;return{W,H,g,m,R,n,cols,N,cw,ch,step:cw+g,maxS:Math.max(0,cols-N)}}
 function total(){const q=geo();if(!q.n)return 0;if(S.mode==='scroll')return S.dur+(S.hold||0);return Math.ceil(q.cols/q.N)*S.dur+(S.hold||0)}
-function scrollAt(t){const q=geo();
+function scrollAt(t){const q=geo();if(S.mode==='estatico')return 0;
  if(S.mode==='scroll'){const T=S.dur,l0=T>6?1.5:0,lSub=S.anModo==='subir'?(S.anN||0)*(S.anDur||1):0;const sub=S.anModo==='subir'&&(S.anN||0)>0,ent=S.entrarRol!=='nao'&&!sub;const l=ent?0:Math.min(T/3,Math.max(l0,lSub)),p=Math.min(1,Math.max(0,(t-l)/Math.max(1,T-2*l))),xi=ent?q.g-q.W:0;return xi+(q.maxS*q.step-xi)*p}
  const pg=Math.min(Math.floor(t/S.dur),Math.ceil(q.cols/q.N)-1),loc=t-pg*S.dur,e=Math.min(1,loc/.8),k=e*e*(3-2*e);
  const px=p=>Math.min(p*q.N,q.maxS)*q.step;return pg===0?0:px(pg-1)+(px(pg)-px(pg-1))*k}
@@ -319,10 +345,10 @@ function render(t){const q=geo();cx.fillStyle=S.bg;cx.fillRect(0,0,q.W,q.H);
  if(!q.n){cx.fillStyle='#fff';cx.textAlign='center';cx.font=q.H*.05+'px '+S.font;cx.fillText('Importe os dados para ver os cards',q.W/2,q.H/2);return}
  const x0=scrollAt(t);
  D().forEach((r,i)=>{const col=Math.floor(i/q.R),row=i%q.R,x=q.g+col*q.step-x0;if(x>q.W||x+q.cw<0)return;
- const yb=Math.round(q.m+row*(q.ch+q.g)),an=animOf(i,x,t,q,yb),vv=valorAnim(r,x,q),dest=S.anDest==='pulsar'&&parseInt(r.pos)===1;
- const cmp=S.modoCard==='comparacao',ex=cmp?clamp01((q.W*0.25-x)/(q.cw*0.5)):0;CMP.sep=ex*q.cw*0.22;CMP.al=1-ex*0.6;
+ const est=S.mode==='estatico',yb=Math.round(q.m+row*(q.ch+q.g)),an=est?{al:1,dx:0,dy:0,sc:1,clip:1}:animOf(i,x,t,q,yb),vv=est?null:valorAnim(r,x,q),dest=!est&&S.anDest==='pulsar'&&parseInt(r.pos)===1;
+ const cmp=S.modoCard==='comparacao',ex=cmp&&!est?clamp01((q.W*0.25-x)/(q.cw*0.5)):0;CMP.sep=ex*q.cw*0.22;CMP.al=1-ex*0.6;
  const rr=vv!==null?{...r,value:vv}:r;
- cx.save();cx.globalAlpha=an.al*CMP.al;cx.translate(Math.round(x)+q.cw/2+an.dx,yb+an.dy+q.ch/2);cx.scale(an.sc,an.sc);cx.translate(-q.cw/2,-q.ch/2);
+ cx.save();cx.globalAlpha=an.al*CMP.al;cx.translate(x+q.cw/2+an.dx,yb+an.dy+q.ch/2);cx.scale(an.sc,an.sc);cx.translate(-q.cw/2,-q.ch/2);
  if(an.clip<1){cx.beginPath();cx.rect(0,0,q.cw,q.ch*an.clip);cx.clip()}
  if(dest){cx.save();cx.shadowColor=S.dCor||'#ffd400';cx.shadowBlur=18+14*Math.sin(t*4);cx.fillStyle=S.dCor||'#ffd400';cx.fillRect(0,0,q.cw,q.ch);cx.restore()}
  if(vv!==null||dest||cmp){card(cx,rr,0,0,q.cw,q.ch)}else{cx.drawImage(cc(i,r,q),0,0)}
@@ -354,7 +380,7 @@ let PARTS=[];
 async function exportar(){
  const T=total();if(!T)return;stop();canc=false;$('bSave').hidden=true;blob=null;PARTS=[];$('parts').textContent='';
  if(!window.VideoEncoder||!window.Mp4Muxer){$('st').textContent='A exporta\u00e7\u00e3o r\u00e1pida n\u00e3o est\u00e1 dispon\u00edvel neste navegador. Use o Chrome atualizado ou o bot\u00e3o Gravar v\u00eddeo.';return}
- const W=cv.width,Hh=cv.height,FPS=30,N=Math.round(T*FPS),PL=S.part?Math.round(S.part*60*FPS):N,NP=Math.ceil(N/PL);let cfg=null;
+ const W=cv.width,Hh=cv.height,FPS=(S.fps===30?30:60),N=Math.round(T*FPS),PL=S.part?Math.round(S.part*60*FPS):N,NP=Math.ceil(N/PL);let cfg=null;
  for(const cd of ['avc1.640028','avc1.4d0028','avc1.42001f']){const c={codec:cd,width:W,height:Hh,bitrate:(S.kb||2500)*1000,framerate:FPS};try{const r=await VideoEncoder.isConfigSupported(c);if(r.supported){cfg=c;break}}catch(e){}}
  if(!cfg){$('st').textContent='Este computador n\u00e3o aceita codificar H.264 aqui. Use o bot\u00e3o Gravar v\u00eddeo.';return}
  $('bExp').disabled=true;$('bStop').hidden=false;let lu=0,err=null;
@@ -383,7 +409,7 @@ let blob=null,vext='webm';
 function gravar(){if(!total())return;stop();$('bSave').hidden=true;blob=null;
  if(!window.MediaRecorder){$('st').textContent='Este navegador não grava. Use o Chrome no computador.';return}
  const mt=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=h264','video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
- const ch=[];const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:(S.kb||2500)*1000});
+ const ch=[];const rec=new MediaRecorder(cv.captureStream(S.fps===30?30:60),{mimeType:mt,videoBitsPerSecond:(S.kb||2500)*1000});
  rec.ondataavailable=e=>e.data.size&&ch.push(e.data);
  rec.onstop=()=>{blob=new Blob(ch,{type:mt.split(';')[0]});vext=mt.startsWith('video/mp4')?'mp4':'webm';mostrar(blob);$('bSave').hidden=false;$('st').textContent='Pronto! Toque em Salvar vídeo ('+(blob.size/1048576).toFixed(1)+' MB, '+vext.toUpperCase()+').'};
  rec.start(1000);play(()=>setTimeout(()=>rec.state!=='inactive'&&rec.stop(),400))}
@@ -400,7 +426,7 @@ async function salvar(name,data){
 /* dados */
 const hx=v=>/^#[0-9a-f]{6}$/i.test(v||'')?v:'';
 const NORM=s=>String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9#]+/g,'');
-const ALI={antes:['antes','before','fotoantes','antesfoto'],depois:['depois','after','fotodepois','depoisfoto'],pos:['posicao','pos','rank','ranking','colocacao','lugar','position','#'],name:['nome','name','titulo','title','item','cidade','city','municipio','pais','country','time','team','local'],label:['rotulo','label','metrica','indicador','medida'],value:['valor','value','dado','dados','quantidade','total','pontos','capacidade','populacao','population','pop','points','capacity'],foto:['foto','foto1','imagem','imagem1','image','image1','photo','picture','img','fotografia'],foto2:['foto2','imagem2','image2','bandeira','flag','escudo','logo','icone','brasao','stateflag','countryflag','bandeiradoestado','bandeiradopais'],cap:['legenda','caption','subtitulo','descricao','texto','obs','statename','state','estado','uf','countryname'],cor:['cor','color','colour']};
+const ALI={funcao:['funcao','cargo','role','posicaojogador','posicao2'],antes:['antes','before','fotoantes','antesfoto'],depois:['depois','after','fotodepois','depoisfoto'],pos:['posicao','pos','rank','ranking','colocacao','lugar','position','#'],name:['nome','name','titulo','title','item','cidade','city','municipio','pais','country','time','team','local'],label:['rotulo','label','metrica','indicador','medida'],value:['valor','value','dado','dados','quantidade','total','pontos','capacidade','populacao','population','pop','points','capacity'],foto:['foto','foto1','imagem','imagem1','image','image1','photo','picture','img','fotografia'],foto2:['foto2','imagem2','image2','bandeira','flag','escudo','logo','icone','brasao','stateflag','countryflag','bandeiradoestado','bandeiradopais'],cap:['legenda','caption','subtitulo','descricao','texto','obs','statename','state','estado','uf','countryname'],cor:['cor','color','colour']};
 const ORD=['pos','name','label','value','foto','foto2','cap','cor'];
 const TD={};
 function bld(s,k){s.split(';').forEach(q=>{const z=q.split('|'),A=NORM(z[0]),B=NORM(z[1]),P=TD[k+'p']=TD[k+'p']||{},E=TD[k+'e']=TD[k+'e']||{};P[A]=z[1];P[B]=z[1];E[B]=E[B]||z[0];E[A]=E[A]||z[0]})}
@@ -422,7 +448,7 @@ function fromArrays(A){
   const g=f=>hdr?(map[f]===undefined?'':(c[map[f]]||'')):(c[ORD.indexOf(f)]||'');
   const v=g('value');
   if(!(g('name')||g('foto')||v))return;
-  R.push({pos:g('pos'),name:g('name'),label:g('label'),value:v,foto:g('foto'),foto2:g('foto2'),cap:g('cap'),cor:hx(g('cor')),antes:g('antes'),depois:g('depois')})
+  R.push({pos:g('pos'),name:g('name'),label:g('label'),value:v,foto:g('foto'),foto2:g('foto2'),cap:g('cap'),cor:hx(g('cor')),antes:g('antes'),depois:g('depois'),funcao:g('funcao')})
  });
  if(hdr){const used=new Set(Object.values(map));const unk=Array.from(rows[0],(x,ci)=>[x,ci]).filter(o=>!used.has(o[1])&&String(o[0]==null?'':o[0]).trim()).map(o=>o[0]);
   R.info='Colunas reconhecidas pelo t\u00edtulo: '+Object.keys(map).map(f=>rows[0][map[f]]).join(', ')+'.'+(unk.length?' Ignoradas: '+unk.join(', ')+'.':'')}
@@ -474,7 +500,7 @@ function openEd(i){ei=i;$('edt').textContent='Editar card: '+(D()[i].name||i+1);
 [['ez','z'],['eox','ox'],['eoy','oy'],['ez2','z2']].forEach(([id,k])=>{$(id).oninput=()=>{const r=D()[ei];if(!r)return;r[k]=+$(id).value;save();prev()}});
 $('bRst').onclick=()=>{const r=D()[ei];if(!r)return;delete r.z;delete r.ox;delete r.oy;delete r.z2;delete r.o;r.cor='';save();fillEd();prev()};
 $('bEdc').onclick=()=>{ei=-1;$('ed').hidden=true;prev()};
-function syncUI(){CC.clear();['sp','sb','si','sg'].forEach(k=>$(k).checked=S[k]!==false);['bg','bn','bt','ib','it','gb','gt','font','order','mode','res','kb','part','nf','lang'].forEach(k=>$(k).value=S[k]);['hb','hi','hg','mg','gp','sn','sd','sc','n','dur','hold'].forEach(k=>$(k).value=S[k]);$('rows').value=S.rows;$('lay').value='';['fC','tC'].forEach(k=>$(k).value=S[k]||0);$('fZ').value=S.fZ||1;$('anModo').value=S.anModo==='metade'?'surgir':(S.anModo||'nenhuma');$('anContar').value=S.anContar||'nao';$('anDest').value=S.anDest||'nenhum';$('dCor').value=S.dCor||'#ffd400';$('entrarRol').value=S.entrarRol||'sim';$('modoCard').value=S.modoCard||'padrao';$('rotA').value=S.rotA||'Antes';$('rotB').value=S.rotB||'Depois';$('anN').value=S.anN??3;$('anDur').value=S.anDur||1;['fCc','tCc'].forEach(k=>$(k).value=S[k]);cv.width=S.res*16/9;cv.height=S.res;build()}
+function syncUI(){CC.clear();['sp','sb','si','sg'].forEach(k=>$(k).checked=S[k]!==false);['bg','bn','bt','ib','it','gb','gt','font','order','mode','res','kb','part','nf','lang'].forEach(k=>$(k).value=S[k]);['hb','hi','hg','mg','gp','sn','sd','sc','n','dur','hold'].forEach(k=>$(k).value=S[k]);$('rows').value=S.rows;$('lay').value='';['fC','tC'].forEach(k=>$(k).value=S[k]||0);$('fZ').value=S.fZ||1;$('anModo').value=S.anModo==='metade'?'surgir':(S.anModo||'nenhuma');$('anContar').value=S.anContar||'nao';$('anDest').value=S.anDest||'nenhum';$('dCor').value=S.dCor||'#ffd400';$('entrarRol').value=S.entrarRol||'sim';$('mostrarFuncao').value=S.mostrarFuncao||'nao';$('corFuncao').value=S.corFuncao||'#ffffff';$('fps').value=String(S.fps===30?30:60);$('modoCard').value=S.modoCard||'padrao';$('rotA').value=S.rotA||'Antes';$('rotB').value=S.rotB||'Depois';$('anN').value=S.anN??3;$('anDur').value=S.anDur||1;['fCc','tCc'].forEach(k=>$(k).value=S[k]);cv.width=S.res*16/9;cv.height=S.res;build()}
 function aplicar(s){const o=JSON.parse(s);Object.keys(S).forEach(k=>delete S[k]);Object.assign(S,o);try{localStorage.setItem('vf2',s)}catch(e){}$('ed').hidden=true;ei=-1;syncUI();btnH();$('st').textContent='Estado anterior restaurado.'}
 function desfazer(){if(H.length<2)return;RD.push(H.pop());aplicar(H[H.length-1])}
 function refazer(){if(!RD.length)return;const s=RD.pop();H.push(s);aplicar(s)}
@@ -557,15 +583,96 @@ $('fProj').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 pRefresh();
 ['fC','tC'].forEach(k=>{const e=$(k);e.value=S[k]||0;e.oninput=()=>{S[k]=+e.value;save();prev()}});
 $('fZ').value=S.fZ||1;$('fZ').oninput=()=>{S.fZ=+$('fZ').value;save();prev()};
-$('anModo').value=S.anModo==='metade'?'surgir':(S.anModo||'nenhuma');$('anContar').value=S.anContar||'nao';$('anDest').value=S.anDest||'nenhum';$('dCor').value=S.dCor||'#ffd400';$('entrarRol').value=S.entrarRol||'sim';$('modoCard').value=S.modoCard||'padrao';$('rotA').value=S.rotA||'Antes';$('rotB').value=S.rotB||'Depois';$('anModo').onchange=()=>{S.anModo=$('anModo').value;save();prev()};
+$('anModo').value=S.anModo==='metade'?'surgir':(S.anModo||'nenhuma');$('anContar').value=S.anContar||'nao';$('anDest').value=S.anDest||'nenhum';$('dCor').value=S.dCor||'#ffd400';$('entrarRol').value=S.entrarRol||'sim';$('mostrarFuncao').value=S.mostrarFuncao||'nao';$('corFuncao').value=S.corFuncao||'#ffffff';$('fps').value=String(S.fps===30?30:60);$('modoCard').value=S.modoCard||'padrao';$('rotA').value=S.rotA||'Antes';$('rotB').value=S.rotB||'Depois';$('anModo').onchange=()=>{S.anModo=$('anModo').value;save();prev()};
 $('anN').value=S.anN??3;$('anN').oninput=()=>{S.anN=+$('anN').value;save();prev()};
 $('anDur').value=S.anDur||1;$('anDur').oninput=()=>{S.anDur=+$('anDur').value;save();prev()};
 $('anContar').onchange=()=>{S.anContar=$('anContar').value;save();prev()};
 $('anDest').onchange=()=>{S.anDest=$('anDest').value;save();prev()};
 $('dCor').oninput=()=>{S.dCor=$('dCor').value;save();prev()};
+$('mostrarFuncao').onchange=()=>{S.mostrarFuncao=$('mostrarFuncao').value;save();prev()};$('corFuncao').oninput=()=>{S.corFuncao=$('corFuncao').value;save();prev()};
+$('fps').onchange=()=>{S.fps=+$('fps').value;save();prev()};
 $('entrarRol').onchange=()=>{S.entrarRol=$('entrarRol').value;save();prev()};
 $('modoCard').onchange=()=>{S.modoCard=$('modoCard').value;save();prev()};$('rotA').oninput=()=>{S.rotA=$('rotA').value;save();prev()};$('rotB').oninput=()=>{S.rotB=$('rotB').value;save();prev()};
 ['fCc','tCc'].forEach(k=>{const e=$(k);e.value=S[k];e.oninput=()=>{S[k]=e.value;save();prev()}});
+$('bPNG').onclick=async()=>{const q=geo(),L=D();CMP.sep=0;CMP.al=1;
+ for(let i=0;i<L.length;i++){const c=document.createElement('canvas');c.width=Math.round(q.cw);c.height=Math.round(q.ch);
+  card(c.getContext('2d'),L[i],0,0,c.width,c.height);
+  const blob=await new Promise(res=>c.toBlob(res,'image/png'));
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=String(i+1).padStart(3,'0')+'-'+String(L[i].name||'card').replace(/[\\/:*?"<>|]+/g,'-')+'.png';
+  document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,300))}
+ $('st').textContent=L.length+' cards salvos em PNG.'};
+
+function salvaRend(){save();prev()}
+const TIPOS=[['retangulo','Quadrado'],['texto','Texto fixo'],['campo','Campo da planilha'],['imagem','Imagem']];
+const CAMPOS_T=[['nome','Nome'],['rotulo','Rótulo'],['valor','Valor'],['posicao','Posição'],['funcao','Função'],['legenda','Legenda']];
+const CAMPOS_I=[['foto','Foto'],['foto2','Bandeira/escudo'],['antes','Antes'],['depois','Depois']];
+function opt(sel,lista,val){sel.textContent='';lista.forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o)});sel.value=val}
+function campoInput(tipo,val,on,tamanho){const el=document.createElement('input');el.type=tamanho||'text';el.value=val;el.oninput=el.onchange=()=>{on(tamanho==='number'?+el.value:el.value);salvaRend()};return el}
+function renderLista(){const box=$('elLista');box.textContent='';
+ S.elementos.forEach((e,i)=>{const linha=document.createElement('div');linha.style.cssText='border:1px solid #d6dde6;padding:6px;border-radius:8px;margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center';
+  const sTipo=document.createElement('select');opt(sTipo,TIPOS,e.tipo);sTipo.onchange=()=>{e.tipo=sTipo.value;renderLista();salvaRend()};linha.appendChild(sTipo);
+  if(e.tipo==='texto'){linha.appendChild(campoInput('texto',e.texto||'',v=>e.texto=v))}
+  if(e.tipo==='campo'){const sc=document.createElement('select');opt(sc,CAMPOS_T,e.campo||'nome');sc.onchange=()=>{e.campo=sc.value;salvaRend()};linha.appendChild(sc)}
+  if(e.tipo==='imagem'){const si=document.createElement('select');opt(si,CAMPOS_I,e.campo||'foto');si.onchange=()=>{e.campo=si.value;salvaRend()};linha.appendChild(si)}
+  ['x','y','w','h'].forEach(k=>{const lab=document.createElement('span');lab.textContent=k+'%';linha.appendChild(lab);linha.appendChild(campoInput(k,e[k]??0,v=>e[k]=Math.max(0,Math.min(100,v)),'number'))});
+  if(e.tipo==='retangulo'){const lab=document.createElement('span');lab.textContent='cor';linha.appendChild(lab);const c=document.createElement('input');c.type='color';c.value=e.cor||'#000000';c.oninput=()=>{e.cor=c.value;salvaRend()};linha.appendChild(c)}
+  if(e.tipo==='texto'||e.tipo==='campo'){const lab=document.createElement('span');lab.textContent='letra';linha.appendChild(lab);const c=document.createElement('input');c.type='color';c.value=e.corTexto||'#ffffff';c.oninput=()=>{e.corTexto=c.value;salvaRend()};linha.appendChild(c);
+   const lt=document.createElement('span');lt.textContent='tamanho %';linha.appendChild(lt);linha.appendChild(campoInput('t',e.tam??60,v=>e.tam=Math.max(10,Math.min(100,v)),'number'))}
+  const bUp=document.createElement('button');bUp.textContent='▲';bUp.onclick=()=>{if(i>0){[S.elementos[i-1],S.elementos[i]]=[S.elementos[i],S.elementos[i-1]];renderLista();salvaRend()}};linha.appendChild(bUp);
+  const bDn=document.createElement('button');bDn.textContent='▼';bDn.onclick=()=>{if(i<S.elementos.length-1){[S.elementos[i+1],S.elementos[i]]=[S.elementos[i],S.elementos[i+1]];renderLista();salvaRend()}};linha.appendChild(bDn);
+  const bOc=document.createElement('button');bOc.textContent=e.oculto?'Mostrar':'Ocultar';bOc.onclick=()=>{e.oculto=!e.oculto;renderLista();salvaRend()};linha.appendChild(bOc);
+  const bX=document.createElement('button');bX.textContent='✕ Excluir';bX.onclick=()=>{S.elementos.splice(i,1);renderLista();salvaRend()};linha.appendChild(bX);
+  box.appendChild(linha)});
+}
+function addEl(tipo){const novo={tipo,x:10,y:10,w:40,h:10};
+ if(tipo==='retangulo')novo.cor='#ffe600';
+ if(tipo==='texto'){novo.texto='Texto';novo.corTexto='#ffffff';novo.tam=60}
+ if(tipo==='campo'){novo.campo='nome';novo.corTexto='#ffffff';novo.tam=60}
+ if(tipo==='imagem'){novo.campo='foto';novo.x=0;novo.y=0;novo.w=100;novo.h=50}
+ S.elementos.push(novo);renderLista();salvaRend()}
+function modeloInicial(){S.elementos=[
+ {tipo:'imagem',campo:'foto',x:0,y:0,w:100,h:50},
+ {tipo:'retangulo',x:0,y:50,w:100,h:10,cor:'#0f3d4a'},
+ {tipo:'campo',campo:'nome',x:0,y:50,w:100,h:10,corTexto:'#ffffff',tam:60},
+ {tipo:'retangulo',x:0,y:60,w:100,h:12,cor:'#ffe600'},
+ {tipo:'campo',campo:'rotulo',x:0,y:60,w:100,h:5,corTexto:'#000000',tam:70},
+ {tipo:'campo',campo:'valor',x:0,y:65,w:100,h:7,corTexto:'#000000',tam:90},
+ {tipo:'imagem',campo:'foto2',x:25,y:74,w:50,h:13},
+ {tipo:'campo',campo:'legenda',x:0,y:88,w:100,h:12,corTexto:'#ffffff',tam:50}];
+ S.layoutPersonal='sim';$('layoutPersonal').value='sim';renderLista();salvaRend()}
+$('layoutPersonal').value=S.layoutPersonal||'nao';
+$('layoutPersonal').onchange=()=>{S.layoutPersonal=$('layoutPersonal').value;salvaRend()};
+$('addRet').onclick=()=>addEl('retangulo');$('addTxt').onclick=()=>addEl('texto');
+$('addCampo').onclick=()=>addEl('campo');$('addImg').onclick=()=>addEl('imagem');
+$('modeloIni').onclick=()=>modeloInicial();
+$('limpaLay').onclick=()=>{if(!S.elementos.length||confirm('Apagar todos os elementos do layout?')){S.elementos=[];renderLista();salvaRend()}};
+renderLista();
+
+/* arrastar elementos direto na prévia */
+let DRAG=null;
+function ptCanvas(ev){const rc=cv.getBoundingClientRect();return{x:(ev.clientX-rc.left)*cv.width/rc.width,y:(ev.clientY-rc.top)*cv.height/rc.height}}
+function cardNoPonto(px,py){const q=geo(),t=(+$('sl').value||0)/1000*total(),x0=scrollAt(t),L=D();
+ for(let i=0;i<L.length;i++){const col=Math.floor(i/q.R),row=i%q.R,x=q.g+col*q.step-x0,y=q.m+row*(q.ch+q.g);
+  if(px>=x&&px<=x+q.cw&&py>=y&&py<=y+q.ch)return{i,x,y,q}}return null}
+function elementoNoPonto(cd,px,py){const cw=cd.q.cw,ch=cd.q.ch;
+ for(let k=S.elementos.length-1;k>=0;k--){const e=S.elementos[k];if(!e||e.oculto)continue;
+  const ex=cd.x+cw*(+e.x||0)/100,ey=cd.y+ch*(+e.y||0)/100,ew=cw*(+e.w||0)/100,eh=ch*(+e.h||0)/100;
+  if(px>=ex&&px<=ex+ew&&py>=ey&&py<=ey+eh){const perto=Math.abs(px-(ex+ew))<12&&Math.abs(py-(ey+eh))<12;return{e,perto,ex,ey,ew,eh}}}
+ return null}
+cv.addEventListener('mousemove',ev=>{if(DRAG){return}if(S.layoutPersonal!=='sim'){cv.style.cursor='';return}
+ const p=ptCanvas(ev),cd=cardNoPonto(p.x,p.y);const h=cd&&elementoNoPonto(cd,p.x,p.y);
+ cv.style.cursor=h?(h.perto?'nwse-resize':'move'):''});
+cv.addEventListener('mousedown',ev=>{if(S.layoutPersonal!=='sim')return;const p=ptCanvas(ev),cd=cardNoPonto(p.x,p.y);if(!cd)return;
+ const h=elementoNoPonto(cd,p.x,p.y);if(!h)return;ev.preventDefault();
+ DRAG={e:h.e,cd,modo:h.perto?'tamanho':'mover',dx:p.x-h.ex,dy:p.y-h.ey}});
+window.addEventListener('mousemove',ev=>{if(!DRAG)return;const p=ptCanvas(ev),cw=DRAG.cd.q.cw,ch=DRAG.cd.q.ch,e=DRAG.e;
+ if(DRAG.modo==='mover'){e.x=Math.max(0,Math.min(100-(+e.w||0),((p.x-DRAG.dx)-DRAG.cd.x)/cw*100));
+  e.y=Math.max(0,Math.min(100-(+e.h||0),((p.y-DRAG.dy)-DRAG.cd.y)/ch*100))}
+ else{e.w=Math.max(2,Math.min(100-(+e.x||0),(p.x-(DRAG.cd.x+cw*(+e.x||0)/100))/cw*100));
+  e.h=Math.max(2,Math.min(100-(+e.y||0),(p.y-(DRAG.cd.y+ch*(+e.y||0)/100))/ch*100))}
+ CC.clear();prev()});
+window.addEventListener('mouseup',()=>{if(!DRAG)return;DRAG=null;save();renderLista()});
 </script>
 </body>
 </html>
